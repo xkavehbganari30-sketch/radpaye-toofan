@@ -1,329 +1,120 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ردپای طوفان - مرحله اول</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; font-family: Tahoma, sans-serif; }
-    body, html { width: 100%; height: 100%; overflow: hidden; background: #0d0907; color: #f5ebe0; }
-    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
-    #slowmo-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 5; background: radial-gradient(circle, transparent 45%, rgba(0, 180, 216, 0.3) 100%); opacity: 0; transition: opacity 0.25s; }
-    #damage-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 6; background: radial-gradient(circle, transparent 50%, rgba(210, 20, 20, 0.55) 100%); opacity: 0; transition: opacity 0.15s; }
-    #sniper-laser { position: fixed; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #ff1e1e 25%, rgba(255,0,0,0.4) 65%, transparent 75%); box-shadow: 0 0 22px 7px rgba(255,0,0,0.9); pointer-events: none; z-index: 35; display: none; transform: translate(-50%, -50%); }
-    #crosshair { position: fixed; top: 50%; left: 50%; width: 24px; height: 24px; transform: translate(-50%, -50%); pointer-events: none; z-index: 10; display: none; }
-    #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.9); }
-    #crosshair::before { top: 11px; left: 3px; right: 3px; height: 2px; }
-    #crosshair::after { left: 11px; top: 3px; bottom: 3px; width: 2px; }
-    #crosshair.hit::before, #crosshair.hit::after { background: #ff3b30; }
-    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 12; display: none; }
-    .hud-top { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-    .hud-box { background: rgba(18, 12, 9, 0.75); border: 1px solid rgba(217, 119, 6, 0.45); border-radius: 10px; padding: 7px 11px; }
-    .bar-wrap { width: 130px; height: 8px; background: rgba(255,255,255,0.15); border-radius: 5px; overflow: hidden; margin-top: 4px; }
-    .bar-fill { height: 100%; transition: width 0.15s; }
-    #hp-bar { background: linear-gradient(90deg, #dc2626, #22c55e); width: 100%; }
-    #slowmo-bar { background: linear-gradient(90deg, #0284c7, #38bdf8); width: 100%; }
-    #boss-hud { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(320px, 50vw); background: rgba(25, 8, 8, 0.88); border: 1px solid #ef4444; border-radius: 10px; padding: 6px 10px; text-align: center; display: none; }
-    #boss-hud-title { font-size: 12px; font-weight: bold; color: #fca5a5; margin-bottom: 4px; }
-    #boss-bar-wrap { width: 100%; height: 9px; background: rgba(255,255,255,0.15); border-radius: 5px; overflow: hidden; }
-    #boss-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #991b1b, #ef4444); transition: width 0.15s; }
-    #story-banner { position: absolute; top: 68px; left: 50%; transform: translateX(-50%); background: rgba(15, 10, 8, 0.85); border-right: 4px solid #f59e0b; padding: 7px 14px; border-radius: 8px; font-size: 12px; max-width: 82vw; text-align: center; color: #fef3c7; opacity: 0; transition: opacity 0.3s; }
-    #touch-controls { position: fixed; inset: 0; z-index: 15; pointer-events: none; display: none; }
-    #joystick-zone { position: absolute; bottom: 20px; left: 22px; width: 118px; height: 118px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.25); pointer-events: auto; }
-    #joystick-knob { position: absolute; top: 50%; left: 50%; width: 46px; height: 46px; border-radius: 50%; background: rgba(245,158,11,0.8); border: 2px solid #fff; transform: translate(-50%, -50%); }
-    #look-zone { position: absolute; top: 0; right: 0; width: 58%; height: 100%; pointer-events: auto; }
-    .touch-btn { position: absolute; pointer-events: auto; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35); background: rgba(20,15,12,0.68); color: #fff; font-weight: bold; font-size: 11px; display: flex; align-items: center; justify-content: center; text-align: center; }
-    .touch-btn:active, .touch-btn.active { transform: scale(0.92); border-color: #f59e0b; background: rgba(217,119,6,0.7); }
-    #btn-fire { bottom: 24px; right: 24px; width: 74px; height: 74px; background: rgba(220,38,38,0.7); border-color: #fca5a5; font-size: 14px; }
-    #btn-ads { bottom: 110px; right: 32px; width: 50px; height: 50px; }
-    #btn-slowmo { bottom: 30px; right: 112px; width: 54px; height: 54px; border-color: #38bdf8; color: #bae6fd; }
-    #btn-reload { bottom: 96px; right: 98px; width: 46px; height: 46px; }
-    #btn-weapon { top: 72px; right: 14px; width: 52px; height: 38px; border-radius: 9px; }
-    #btn-crouch { bottom: 152px; left: 32px; width: 48px; height: 48px; }
-    .modal-screen { position: fixed; inset: 0; z-index: 30; background: radial-gradient(circle at top, rgba(69,26,3,0.94), rgba(12,8,6,0.98)); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; overflow-y: auto; }
-    .panel { width: min(660px, 95vw); max-height: 92vh; overflow-y: auto; background: rgba(24,16,12,0.94); border: 1px solid rgba(245,158,11,0.45); border-radius: 14px; padding: 14px; }
-    h1 { font-size: 20px; color: #fbbf24; margin-bottom: 4px; text-align: center; }
-    .subtitle { font-size: 12px; color: #d6ccc2; text-align: center; margin-bottom: 10px; }
-    .balochi-border { height: 5px; width: 100%; margin: 8px 0 12px; background: repeating-linear-gradient(90deg, #dc2626 0px, #dc2626 12px, #f59e0b 12px, #f59e0b 24px, #059669 24px, #059669 36px, #1c1917 36px, #1c1917 48px); border-radius: 3px; }
-    .btn-primary { width: 100%; padding: 11px; border: none; border-radius: 10px; background: linear-gradient(135deg, #d97706, #b45309); color: #fff; font-size: 15px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
-    .studio-box { background: rgba(0,0,0,0.38); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 10px; }
-    .studio-title { font-size: 13px; font-weight: bold; color: #fcd34d; margin-bottom: 6px; }
-    .scene-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 11px; }
-    .scene-row:last-child { border-bottom: none; }
-    .scene-actions { display: flex; gap: 5px; }
-    .btn-sm { padding: 5px 9px; border-radius: 6px; border: 1px solid rgba(245,158,11,0.5); background: rgba(245,158,11,0.2); color: #fef3c7; font-size: 11px; cursor: pointer; }
-    .file-label { padding: 5px 9px; border-radius: 6px; background: rgba(59,130,246,0.25); border: 1px solid rgba(96,165,250,0.5); color: #dbeafe; font-size: 11px; cursor: pointer; }
-    input[type="file"] { display: none; }
-    #cutscene-player { position: fixed; inset: 0; z-index: 50; background: #000; display: none; flex-direction: column; align-items: center; justify-content: center; }
-    #cutscene-video { width: 100%; height: 100%; object-fit: contain; display: none; }
-    #storyboard-box { max-width: 580px; padding: 20px; text-align: center; display: none; }
-    #storyboard-box h2 { color: #fbbf24; margin-bottom: 10px; font-size: 18px; }
-    #storyboard-box p { color: #f3f4f6; line-height: 1.7; font-size: 14px; }
-    #btn-skip-cutscene { position: absolute; bottom: 18px; left: 18px; padding: 9px 16px; border-radius: 8px; background: rgba(220,38,38,0.88); border: 1px solid #fff; color: #fff; font-weight: bold; z-index: 55; }
-  </style>
-</head>
-<body>
-  <canvas id="game-canvas"></canvas>
-  <div id="slowmo-overlay"></div>
-  <div id="damage-overlay"></div>
-  <div id="sniper-laser"></div>
-  <div id="crosshair"></div>
-  <div id="hud">
-    <div class="hud-top">
-      <div class="hud-box">
-        <div style="font-size:11px; color:#fde68a;">محدثه | سلامتی: <span id="hp-text">100</span>%</div>
-        <div class="bar-wrap"><div id="hp-bar" class="bar-fill"></div></div>
-        <div style="font-size:10px; color:#7dd3fc; margin-top:4px;">انرژی صحنه آهسته:</div>
-        <div class="bar-wrap"><div id="slowmo-bar" class="bar-fill"></div></div>
-      </div>
-      <div id="boss-hud">
-        <div id="boss-hud-title">غول آخر مرحله ۱: معصوم (افراد یونس)</div>
-        <div id="boss-bar-wrap"><div id="boss-bar"></div></div>
-      </div>
-      <div class="hud-box" style="text-align:left;">
-        <div id="weapon-name" style="font-size:12px; font-weight:bold; color:#fbbf24;">کلاشینکف (AK-47)</div>
-        <div id="ammo-text" style="font-size:14px; font-weight:bold; margin-top:2px;">30 / 150</div>
-        <div id="wave-text" style="font-size:10px; color:#d6ccc2; margin-top:2px;">مرحله ۱: کمین دره</div>
-      </div>
-    </div>
-    <div id="story-banner"></div>
-  </div>
-  <div id="touch-controls">
-    <div id="joystick-zone"><div id="joystick-knob"></div></div>
-    <div id="look-zone"></div>
-    <button id="btn-crouch" class="touch-btn">پناه</button>
-    <button id="btn-weapon" class="touch-btn">سلاح</button>
-    <button id="btn-reload" class="touch-btn">خشاب</button>
-    <button id="btn-slowmo" class="touch-btn">آهسته</button>
-    <button id="btn-ads" class="touch-btn">زوم</button>
-    <button id="btn-fire" class="touch-btn">شلیک</button>
-  </div>
-  <div id="menu-screen" class="modal-screen">
-    <div class="panel">
-      <h1>ردپای طوفان</h1>
-      <div class="subtitle">مرحله اول: گذرگاه کوهستان بلوچستان — مأمور مخفی: محدثه</div>
-      <div class="balochi-border"></div>
-      <button id="btn-start-game" class="btn-primary">▶ شروع عملیات (مرحله ۱)</button>
-      <div class="studio-box">
-        <div class="studio-title">🎬 استودیو کارگردان (بارگذاری صحنه‌های فیلم‌برداری‌شده شما)</div>
-        <div class="scene-row"><span>۱. صحنه پارک (جواد، آراد ۴ ساله و رها ۲ ساله)</span><div class="scene-actions"><label class="file-label">انتخاب MP4<input type="file" accept="video/*" data-scene="park"></label><button class="btn-sm" onclick="playCutscene('park')">پخش</button></div></div>
-        <div class="scene-row"><span>۲. صحنه بیمارستان (تماس تهدیدآمیز یونس)</span><div class="scene-actions"><label class="file-label">انتخاب MP4<input type="file" accept="video/*" data-scene="hospital"></label><button class="btn-sm" onclick="playCutscene('hospital')">پخش</button></div></div>
-        <div class="scene-row"><span>۳. روستای عباس‌آباد (تحویل سلاح از میلاد)</span><div class="scene-actions"><label class="file-label">انتخاب MP4<input type="file" accept="video/*" data-scene="village"></label><button class="btn-sm" onclick="playCutscene('village')">پخش</button></div></div>
-        <div class="scene-row"><span>۴. پایان مرحله ۱ (بی‌سیم یونس و ادامه داستان)</span><div class="scene-actions"><label class="file-label">انتخاب MP4<input type="file" accept="video/*" data-scene="ending"></label><button class="btn-sm" onclick="playCutscene('ending')">پخش</button></div></div>
-      </div>
-    </div>
-  </div>
-  <div id="end-screen" class="modal-screen" style="display:none;">
-    <div class="panel" style="text-align:center;">
-      <h1>معصوم شکست خورد... اما ماجرا تازه شروع شده!</h1>
-      <div class="balochi-border"></div>
-      <p style="font-size:13px; line-height:1.8; color:#fef3c7; margin-bottom:14px;">صدای بی‌سیم معصوم در دره می‌پیچد؛ <b>یونس</b> پشت خط است:<br>«آفرین محدثه... معصوم نتونست جلومو بگیره. ولی دیر رسیدی، آراد و رها دارن از مرز رد میشن!»<br><span style="color:#f87171; font-weight:bold;">[نقطه لیزر قرمز یک تک‌تیرانداز ناشناس از بالای صخره روی محدثه قفل می‌شود...]</span></p>
-      <button class="btn-primary" onclick="playCutscene('ending')">🎬 پخش صحنه پایانی کارگردان</button>
-      <button class="btn-sm" style="width:100%; padding:9px;" onclick="location.reload()">تکرار مرحله اول</button>
-    </div>
-  </div>
-  <div id="cutscene-player"><video id="cutscene-video" controls playsinline></video><div id="storyboard-box"><h2 id="sb-title"></h2><p id="sb-text"></p></div><button id="btn-skip-cutscene" onclick="closeCutscene()">ادامه / بستن صحنه ✖</button></div>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script>
-    const sceneVideos = { park: null, hospital: null, village: null, ending: null };
-    const defaultStoryboards = {
-      park: { title: "صحنه ۱: پارک — آغاز فاجعه", text: "جواد در حال تاب دادن آراد (۴ ساله) و رها (۲ ساله) است. ناگهان افراد یونس حمله می‌کنند. جواد با آن‌ها درگیر می‌شود اما با شلیک گلوله زخمی شده و آدم‌ربایان بچه‌ها را می‌برند..." },
-      hospital: { title: "صحنه ۲: بیمارستان — تماس یونس", text: "جواد روی تخت بیمارستان به هوش می‌آید. یونس به گوشی محدثه زنگ می‌زند: «مدارک رو بیار و بچه‌هات رو ببر.» محدثه برای اینکه جواد با بدن زخمی دنبالشان نرود می‌گوید بچه‌ها جای امن هستند..." },
-      village: { title: "صحنه ۳: روستای عباس‌آباد — دیدار با میلاد", text: "محدثه در خانه پدری در روستای عباس‌آباد با برادرش میلاد دیدار می‌کند، سلاح و مهمات را تحویل می‌گیرد و با لباس اصیل بلوچی راهی کوهستان می‌شود..." },
-      ending: { title: "صحنه پایانی مرحله ۱: ردپای یونس در مرز", text: "با شکست معصوم، یونس از پشت بی‌سیم خبر انتقال بچه‌ها به مرز را می‌دهد و همزمان لیزر یک تک‌تیرانداز مرموز روی محدثه می‌افتد... (ادامه در مرحله دوم)" }
-    };
-    document.querySelectorAll('input[type="file"]').forEach(inp => {
-      inp.addEventListener('change', e => {
-        const file = e.target.files[0]; if (!file) return;
-        sceneVideos[e.target.dataset.scene] = URL.createObjectURL(file);
-        e.target.parentElement.textContent = "✔ آماده";
-      });
-    });
-    function playCutscene(key) {
-      const player = document.getElementById('cutscene-player'), vid = document.getElementById('cutscene-video'), sb = document.getElementById('storyboard-box');
-      player.style.display = 'flex';
-      if (sceneVideos[key]) { sb.style.display = 'none'; vid.style.display = 'block'; vid.src = sceneVideos[key]; vid.play(); }
-      else { vid.style.display = 'none'; vid.pause(); sb.style.display = 'block'; document.getElementById('sb-title').textContent = defaultStoryboards[key].title; document.getElementById('sb-text').textContent = defaultStoryboards[key].text; }
-    }
-    function closeCutscene() { document.getElementById('cutscene-video').pause(); document.getElementById('cutscene-player').style.display = 'none'; }
-    let audioCtx = null;
-    function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); }
-    function playNoise(dur, freqStart, freqEnd, vol) {
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime, len = audioCtx.sampleRate * dur, buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * dur * 0.28));
-      const src = audioCtx.createBufferSource(); src.buffer = buf;
-      const flt = audioCtx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.setValueAtTime(freqStart, now); flt.frequency.exponentialRampToValueAtTime(freqEnd, now + dur);
-      const gn = audioCtx.createGain(); gn.gain.setValueAtTime(vol, now); gn.gain.exponentialRampToValueAtTime(0.01, now + dur);
-      src.connect(flt); flt.connect(gn); gn.connect(audioCtx.destination); src.start(now);
-    }
-    const canvas = document.getElementById('game-canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.setSize(window.innerWidth, window.innerHeight);
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc96a3b); scene.fog = new THREE.FogExp2(0xc96a3b, 0.013);
-    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 220); camera.rotation.order = 'YXZ'; scene.add(camera);
-    scene.add(new THREE.HemisphereLight(0xffd6a5, 0x5c3a21, 0.95));
-    const dirLight = new THREE.DirectionalLight(0xffb703, 1.35); dirLight.position.set(25, 40, -30); scene.add(dirLight);
-    const groundGeo = new THREE.PlaneGeometry(180, 260, 32, 32), posAttr = groundGeo.attributes.position;
-    for (let i = 0; i < posAttr.count; i++) { const x = posAttr.getX(i), y = posAttr.getY(i); posAttr.setZ(i, Math.max(0, (Math.abs(x) - 14) * 0.65) + Math.sin(x * 0.25) * Math.cos(y * 0.2) * 0.45); }
-    groundGeo.computeVertexNormals();
-    const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0x9c6644, roughness: 0.92 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x6f4518, roughness: 0.95 });
-    function addRock(x, z, sx, sy, sz) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), rockMat); m.position.set(x, sy * 0.45, z); m.scale.set(sx, sy, sz); m.rotation.y = Math.random() * Math.PI; scene.add(m); }
-    for (let z = 10; z > -130; z -= 14) { addRock(-19 - Math.random() * 4, z, 4.5, 7, 4.5); addRock(19 + Math.random() * 4, z - 5, 4.5, 7, 4.5); }
-    [[-4,-14,1.8,1.4,1.5],[5,-26,2.1,1.6,1.8],[-6,-42,2.2,1.7,1.7],[4,-58,2.0,1.5,1.8],[-5,-76,2.4,1.8,2.0],[6,-90,2.3,1.8,1.9]].forEach(r => addRock(...r));
-    const barrels = [], barrelGeo = new THREE.CylinderGeometry(0.55, 0.55, 1.35, 14), barrelMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4, metalness: 0.5 });
-    [[2.5,-24],[-3.2,-55],[3.5,-86]].forEach(([x, z]) => { const m = new THREE.Mesh(barrelGeo, barrelMat); m.position.set(x, 0.68, z); scene.add(m); barrels.push({ mesh: m, x, z, active: true }); });
-    function createBalochiTexture() {
-      const c = document.createElement('canvas'); c.width = 128; c.height = 128; const ctx = c.getContext('2d');
-      ctx.fillStyle = '#3b0d11'; ctx.fillRect(0, 0, 128, 128); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4;
-      for (let y = 16; y < 128; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(32, y - 14); ctx.lineTo(64, y); ctx.lineTo(96, y - 14); ctx.lineTo(128, y); ctx.stroke(); }
-      ctx.fillStyle = '#10b981'; for (let x = 24; x < 128; x += 32) { ctx.fillRect(x, 44, 10, 10); ctx.fillRect(x, 76, 10, 10); }
-      return new THREE.CanvasTexture(c);
-    }
-    const weaponGroup = new THREE.Group(); camera.add(weaponGroup);
-    const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.42, 10), new THREE.MeshStandardMaterial({ map: createBalochiTexture() }));
-    rightArm.rotation.x = Math.PI / 2.3; rightArm.position.set(0.22, -0.22, -0.32); weaponGroup.add(rightArm);
-    const gunMetal = new THREE.MeshStandardMaterial({ color: 0x22252a, metalness: 0.8, roughness: 0.3 }), woodMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.6 });
-    const rifleModel = new THREE.Group();
-    const rBody = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.085, 0.52), gunMetal), rBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.35, 8), gunMetal);
-    rBarrel.rotation.x = Math.PI / 2; rBarrel.position.set(0, 0.02, -0.38);
-    const rStock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.24), woodMat); rStock.position.set(0, -0.02, 0.32);
-    const rMag = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.18, 0.08), gunMetal); rMag.position.set(0, -0.11, -0.08); rMag.rotation.x = 0.28;
-    rifleModel.add(rBody, rBarrel, rStock, rMag); rifleModel.position.set(0.20, -0.15, -0.58); weaponGroup.add(rifleModel);
-    const pistolModel = new THREE.Group(), pSlide = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.055, 0.24), gunMetal), pGrip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.06), woodMat);
-    pGrip.position.set(0, -0.07, 0.06); pGrip.rotation.x = -0.2; pistolModel.add(pSlide, pGrip); pistolModel.position.set(0.20, -0.15, -0.52); pistolModel.visible = false; weaponGroup.add(pistolModel);
-    const muzzleLight = new THREE.PointLight(0xffaa00, 0, 8); muzzleLight.position.set(0.20, -0.12, -1.05); weaponGroup.add(muzzleLight);
-    const enemies = [];
-    function createEnemy(x, z, isBoss = false) {
-      const group = new THREE.Group(), sc = isBoss ? 1.38 : 1.0;
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.75 * sc, 1.15 * sc, 0.42 * sc), new THREE.MeshStandardMaterial({ color: isBoss ? 0x18181b : 0x3f3f46 })); torso.position.y = 1.15 * sc;
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24 * sc, 12, 12), new THREE.MeshStandardMaterial({ color: 0xc68642 })); head.position.y = 1.92 * sc;
-      const turban = new THREE.Mesh(new THREE.CylinderGeometry(0.26 * sc, 0.26 * sc, 0.16 * sc, 12), new THREE.MeshStandardMaterial({ color: isBoss ? 0x991b1b : 0x78350f })); turban.position.y = 2.02 * sc;
-      group.add(torso, head, turban); group.position.set(x, 0, z); scene.add(group);
-      const maxHp = isBoss ? 480 : 90;
-      enemies.push({ group, hp: maxHp, maxHp, isBoss, shootTimer: 1.4, strafeDir: Math.random() < 0.5 ? 1 : -1, alive: true });
-    }
-    const state = { running: false, hp: 100, slowMoEnergy: 100, slowMoActive: false, autoSlowMoTimer: 0, crouching: false, ads: false, weaponIndex: 0, weapons: [{ name: 'کلاشینکف (AK-47)', mag: 30, maxMag: 30, reserve: 150, damage: 34, fireRate: 0.12 }, { name: 'تپانچه سنگین', mag: 12, maxMag: 12, reserve: 72, damage: 48, fireRate: 0.26 }], fireCooldown: 0, reloading: false, wave: 0, yaw: 0, pitch: 0, moveForward: 0, moveRight: 0, firing: false, bossSpawned: false, ended: false };
-    const playerPos = new THREE.Vector3(0, 1.7, 8);
-    function showBanner(text, dur = 3800) { const b = document.getElementById('story-banner'); b.textContent = text; b.style.opacity = '1'; clearTimeout(b._t); b._t = setTimeout(() => b.style.opacity = '0', dur); }
-    function spawnWave(w) {
-      state.wave = w;
-      if (w === 1) { document.getElementById('wave-text').textContent = 'موج ۱: کمین دره'; createEnemy(-4.5, -18); createEnemy(4.2, -22); createEnemy(0, -28); state.autoSlowMoTimer = 2.5; showBanner('⚡ کمین افراد یونس! (صحنه آهسته فعال شد)', 3000); }
-      else if (w === 2) { document.getElementById('wave-text').textContent = 'موج ۲: تنگه صخره‌ای'; createEnemy(-5, -48); createEnemy(5, -52); createEnemy(-2, -60); createEnemy(3.5, -62); showBanner('بشکه‌های سوخت قرمز را هدف بگیر!', 3200); }
-      else if (w === 3 && !state.bossSpawned) { state.bossSpawned = true; document.getElementById('wave-text').textContent = 'غول آخر مرحله ۱'; document.getElementById('boss-hud').style.display = 'block'; createEnemy(0, -88, true); createEnemy(-5.5, -84, false); createEnemy(5.5, -84, false); state.autoSlowMoTimer = 3.0; showBanner('🔥 معصوم: «محدثه! همین‌جا پایان راه توئه!»', 3500); }
-    }
-    function updateHUD() {
-      document.getElementById('hp-text').textContent = Math.max(0, Math.ceil(state.hp)); document.getElementById('hp-bar').style.width = Math.max(0, state.hp) + '%'; document.getElementById('slowmo-bar').style.width = state.slowMoEnergy + '%';
-      const w = state.weapons[state.weaponIndex]; document.getElementById('weapon-name').textContent = w.name; document.getElementById('ammo-text').textContent = state.reloading ? 'خشاب‌گذاری...' : `${w.mag} / ${w.reserve}`;
-      const boss = enemies.find(e => e.isBoss && e.alive); if (boss) document.getElementById('boss-bar').style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
-    }
-    function reloadWeapon() {
-      const w = state.weapons[state.weaponIndex]; if (state.reloading || w.mag === w.maxMag || w.reserve <= 0) return;
-      state.reloading = true; weaponGroup.rotation.x = -0.45;
-      setTimeout(() => { const load = Math.min(w.maxMag - w.mag, w.reserve); w.mag += load; w.reserve -= load; state.reloading = false; weaponGroup.rotation.x = 0; }, 1050);
-    }
-    const raycaster = new THREE.Raycaster();
-    function fireWeapon() {
-      const w = state.weapons[state.weaponIndex]; if (state.reloading || state.fireCooldown > 0) return;
-      if (w.mag <= 0) { reloadWeapon(); return; }
-      w.mag--; state.fireCooldown = w.fireRate; playNoise(0.14, state.weaponIndex === 0 ? 1400 : 1900, 180, 0.4);
-      weaponGroup.position.z = 0.08; muzzleLight.intensity = 4; setTimeout(() => muzzleLight.intensity = 0, 55);
-      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-      for (const b of barrels) {
-        if (b.active && raycaster.intersectObject(b.mesh).length > 0) {
-          b.active = false; scene.remove(b.mesh); playNoise(0.75, 420, 55, 0.8); state.autoSlowMoTimer = 2.2; showBanner('💥 انفجار بشکه سوخت!', 2500);
-          enemies.forEach(e => { if (e.alive && Math.hypot(e.group.position.x - b.x, e.group.position.z - b.z) < 10) damageEnemy(e, 145); }); return;
-        }
-      }
-      const meshes = enemies.filter(e => e.alive).map(e => e.group), hits = raycaster.intersectObjects(meshes, true);
-      if (hits.length > 0) {
-        let obj = hits[0].object; while (obj.parent && !meshes.includes(obj)) obj = obj.parent;
-        const enemy = enemies.find(e => e.group === obj);
-        if (enemy && enemy.alive) { damageEnemy(enemy, w.damage * (hits[0].point.y > (enemy.isBoss ? 2.25 : 1.65) ? 1.8 : 1.0)); const ch = document.getElementById('crosshair'); ch.classList.add('hit'); setTimeout(() => ch.classList.remove('hit'), 120); }
-      }
-    }
-    function damageEnemy(enemy, amt) {
-      enemy.hp -= amt;
-      if (enemy.hp <= 0 && enemy.alive) {
-        enemy.alive = false; enemy.group.rotation.x = -Math.PI / 2; enemy.group.position.y = 0.35;
-        if (enemy.isBoss && !state.ended) {
-          state.ended = true; state.autoSlowMoTimer = 3.5; document.getElementById('boss-hud').style.display = 'none'; showBanner('معصوم شکست خورد...', 2500);
-          setTimeout(() => {
-            const laser = document.getElementById('sniper-laser'); laser.style.display = 'block'; laser.style.left = '52%'; laser.style.top = '48%';
-            showBanner('📡 بی‌سیم یونس: «آراد و رها دارن از مرز رد میشن محدثه...»', 3500);
-            setTimeout(() => { state.running = false; laser.style.display = 'none'; document.getElementById('hud').style.display = 'none'; document.getElementById('touch-controls').style.display = 'none'; document.getElementById('crosshair').style.display = 'none'; document.getElementById('end-screen').style.display = 'flex'; }, 3400);
-          }, 2000);
-        }
-      }
-    }
-    const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob'); let joyId = null;
-    joyZone.addEventListener('touchstart', e => { e.preventDefault(); joyId = e.changedTouches[0].identifier; moveJoy(e.changedTouches[0]); }, { passive: false });
-    joyZone.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyId) moveJoy(t); }, { passive: false });
-    joyZone.addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; state.moveForward = 0; state.moveRight = 0; joyKnob.style.transform = 'translate(-50%, -50%)'; } });
-    function moveJoy(t) {
-      const r = joyZone.getBoundingClientRect(), maxR = r.width * 0.38; let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
-      const d = Math.hypot(dx, dy); if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; state.moveRight = dx / maxR; state.moveForward = -dy / maxR;
-    }
-    const lookZone = document.getElementById('look-zone'); let lookId = null, lx = 0, ly = 0;
-    lookZone.addEventListener('touchstart', e => { const t = e.changedTouches[0]; lookId = t.identifier; lx = t.clientX; ly = t.clientY; });
-    lookZone.addEventListener('touchmove', e => {
-      e.preventDefault();
-      for (const t of e.changedTouches) if (t.identifier === lookId) { const sens = state.ads ? 0.0022 : 0.0042; state.yaw -= (t.clientX - lx) * sens; state.pitch = Math.max(-1.1, Math.min(1.1, state.pitch - (t.clientY - ly) * sens)); lx = t.clientX; ly = t.clientY; }
-    }, { passive: false });
-    lookZone.addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; });
-    const btnFire = document.getElementById('btn-fire');
-    btnFire.addEventListener('touchstart', e => { e.preventDefault(); state.firing = true; }); btnFire.addEventListener('touchend', e => { e.preventDefault(); state.firing = false; });
-    document.getElementById('btn-ads').addEventListener('click', () => { state.ads = !state.ads; document.getElementById('btn-ads').classList.toggle('active', state.ads); });
-    document.getElementById('btn-slowmo').addEventListener('click', () => { if (state.slowMoEnergy > 15) state.slowMoActive = !state.slowMoActive; });
-    document.getElementById('btn-reload').addEventListener('click', reloadWeapon);
-    document.getElementById('btn-weapon').addEventListener('click', () => { if (!state.reloading) { state.weaponIndex = 1 - state.weaponIndex; rifleModel.visible = state.weaponIndex === 0; pistolModel.visible = state.weaponIndex === 1; } });
-    document.getElementById('btn-crouch').addEventListener('click', () => { state.crouching = !state.crouching; document.getElementById('btn-crouch').classList.toggle('active', state.crouching); });
-    document.getElementById('btn-start-game').addEventListener('click', () => { initAudio(); document.getElementById('menu-screen').style.display = 'none'; document.getElementById('hud').style.display = 'block'; document.getElementById('touch-controls').style.display = 'block'; document.getElementById('crosshair').style.display = 'block'; state.running = true; spawnWave(1); });
-    let lastTime = performance.now();
-    function animate(now) {
-      requestAnimationFrame(animate);
-      const rawDt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
-      if (!state.running) { renderer.render(scene, camera); return; }
-      if (state.autoSlowMoTimer > 0) state.autoSlowMoTimer -= rawDt;
-      if (state.slowMoActive) { state.slowMoEnergy -= rawDt * 24; if (state.slowMoEnergy <= 0) { state.slowMoEnergy = 0; state.slowMoActive = false; } }
-      else state.slowMoEnergy = Math.min(100, state.slowMoEnergy + rawDt * 9);
-      const isSlow = state.slowMoActive || state.autoSlowMoTimer > 0, dt = rawDt * (isSlow ? 0.32 : 1.0);
-      document.getElementById('slowmo-overlay').style.opacity = isSlow ? '1' : '0';
-      const speed = (state.crouching ? 3.5 : 6.2) * rawDt, sinY = Math.sin(state.yaw), cosY = Math.cos(state.yaw);
-      playerPos.x = Math.max(-13, Math.min(13, playerPos.x + (-sinY * state.moveForward + cosY * state.moveRight) * speed));
-      playerPos.z = Math.max(-96, Math.min(12, playerPos.z + (-cosY * state.moveForward - sinY * state.moveRight) * speed));
-      playerPos.y += ((state.crouching ? 1.05 : 1.7) - playerPos.y) * 10 * rawDt;
-      camera.position.copy(playerPos); camera.rotation.y = state.yaw; camera.rotation.x = state.pitch;
-      camera.fov += ((state.ads ? 44 : 70) - camera.fov) * 12 * rawDt; camera.updateProjectionMatrix();
-      weaponGroup.position.z += (0 - weaponGroup.position.z) * 14 * rawDt;
-      [rifleModel, pistolModel].forEach(m => m.position.x += ((state.ads ? 0 : 0.20) - m.position.x) * 12 * rawDt);
-      if (state.fireCooldown > 0) state.fireCooldown -= rawDt;
-      if (state.firing) fireWeapon();
-      if (playerPos.z < -28 && state.wave === 1) spawnWave(2);
-      if (playerPos.z < -64 && state.wave === 2) spawnWave(3);
-      for (const e of enemies) {
-        if (!e.alive) continue;
-        const dist = Math.hypot(playerPos.x - e.group.position.x, playerPos.z - e.group.position.z);
-        e.group.lookAt(playerPos.x, 0, playerPos.z);
-        if (dist < 42) {
-          e.group.position.x += e.strafeDir * (e.isBoss ? 2.4 : 1.6) * dt;
-          if (Math.abs(e.group.position.x) > 10) e.strafeDir *= -1;
-          e.shootTimer -= dt;
-          if (e.shootTimer <= 0) {
-            e.shootTimer = e.isBoss ? 1.1 : 2.1;
-            if (Math.random() < (state.crouching ? 0.22 : 0.45) * (isSlow ? 0.4 : 1.0)) {
-              state.hp -= e.isBoss ? 12 : 7;
-              const dOv = document.getElementById('damage-overlay'); dOv.style.opacity = '1'; setTimeout(() => dOv.style.opacity = '0', 180);
-              if (state.hp <= 0) { state.hp = 100; playerPos.set(0, 1.7, 8); showBanner('محدثه مجروح شد! بازگشت به ابتدای دره...', 2800); }
-            }
-          }
-        }
-      }
-      updateHUD(); renderer.render(scene, camera);
-    }
-    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
-    requestAnimationFrame(animate);
-  </script>
-</body>
-</html>
+<html lang="fa" dir="rtl"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><title>ردپای طوفان</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;touch-action:none;font-family:Tahoma,sans-serif}
+body,html{width:100%;height:100%;overflow:hidden;background:#0d0907;color:#f5ebe0}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1}
+#slomo{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(circle,transparent 40%,rgba(0,180,216,.35) 100%);opacity:0;transition:opacity .25s}
+#dmg{position:fixed;inset:0;pointer-events:none;z-index:6;background:radial-gradient(circle,transparent 48%,rgba(220,20,20,.6) 100%);opacity:0;transition:opacity .15s}
+#bars{position:fixed;inset:0;pointer-events:none;z-index:18;display:none;flex-direction:column;justify-content:space-between}.bar{width:100%;height:11vh;background:#000}
+#laser{position:fixed;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle,#ff1e1e 25%,rgba(255,0,0,.45) 65%,transparent 75%);box-shadow:0 0 24px 8px rgba(255,0,0,.9);pointer-events:none;z-index:35;display:none;transform:translate(-50%,-50%)}
+#xh{position:fixed;top:50%;left:50%;width:24px;height:24px;transform:translate(-50%,-50%);pointer-events:none;z-index:10;display:none}
+#xh::before,#xh::after{content:'';position:absolute;background:rgba(255,255,255,.92)}#xh::before{top:11px;left:3px;right:3px;height:2px}#xh::after{left:11px;top:3px;bottom:3px;width:2px}#xh.hit::before,#xh.hit::after{background:#ff3b30}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:12;display:none}.htop{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px}
+.hbox{background:rgba(18,12,9,.8);border:1px solid rgba(217,119,6,.5);border-radius:10px;padding:6px 10px}.bw{width:120px;height:8px;background:rgba(255,255,255,.15);border-radius:5px;overflow:hidden;margin-top:4px}.bf{height:100%;transition:width .15s}
+#hpb{background:linear-gradient(90deg,#dc2626,#22c55e);width:100%}#smb{background:linear-gradient(90deg,#0284c7,#38bdf8);width:100%}
+#obj{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(15,10,8,.88);border:1px solid #f59e0b;border-radius:10px;padding:6px 12px;text-align:center;max-width:46vw;font-size:11px}
+#bhud{position:absolute;top:56px;left:50%;transform:translateX(-50%);width:min(300px,48vw);background:rgba(25,8,8,.9);border:1px solid #ef4444;border-radius:10px;padding:5px 10px;text-align:center;display:none;font-size:11px;color:#fca5a5}
+#bbar{width:100%;height:8px;background:#ef4444;margin-top:3px;border-radius:4px}
+#ban{position:absolute;bottom:108px;left:50%;transform:translateX(-50%);background:rgba(15,10,8,.9);border-right:4px solid #f59e0b;padding:7px 14px;border-radius:8px;font-size:12px;max-width:78vw;text-align:center;color:#fef3c7;opacity:0;transition:opacity .3s}
+#tc{position:fixed;inset:0;z-index:15;pointer-events:none;display:none}#jz{position:absolute;bottom:20px;left:22px;width:114px;height:114px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);pointer-events:auto}#jk{position:absolute;top:50%;left:50%;width:44px;height:44px;border-radius:50%;background:rgba(245,158,11,.85);border:2px solid #fff;transform:translate(-50%,-50%)}
+#lz{position:absolute;top:0;right:0;width:58%;height:100%;pointer-events:auto}.tb{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.38);background:rgba(20,15,12,.75);color:#fff;font-weight:bold;font-size:11px;display:flex;align-items:center;justify-content:center}.tb:active,.tb.act{border-color:#f59e0b;background:rgba(217,119,6,.75)}
+#bf{bottom:22px;right:22px;width:72px;height:72px;background:rgba(220,38,38,.78);border-color:#fca5a5;font-size:14px}#ba{bottom:106px;right:30px;width:48px;height:48px}#bs{bottom:28px;right:108px;width:52px;height:52px;border-color:#38bdf8}#br{bottom:92px;right:94px;width:44px;height:44px}#bj{bottom:148px;right:32px;width:48px;height:48px;border-color:#34d399}#bc{bottom:148px;left:32px;width:48px;height:48px}#bw{top:72px;right:14px;width:54px;height:36px;border-radius:9px}#bm{top:72px;left:14px;width:54px;height:36px;border-radius:9px;border-color:#fbbf24}
+#bi{position:absolute;bottom:164px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:#059669;border:2px solid #6ee7b7;color:#fff;font-size:13px;font-weight:bold;pointer-events:auto;display:none}
+.ms{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at top,rgba(69,26,3,.95),rgba(10,7,5,.98));display:flex;align-items:center;justify-content:center;padding:10px}.pn{width:min(660px,96vw);max-height:94vh;overflow-y:auto;background:rgba(24,16,12,.95);border:1px solid rgba(245,158,11,.5);border-radius:14px;padding:14px}
+.bp{width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;font-size:15px;font-weight:bold;margin:8px 0}.sr{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:11px}
+.fl,.bsm{padding:4px 8px;border-radius:6px;border:1px solid rgba(245,158,11,.5);background:rgba(245,158,11,.2);color:#fef3c7;font-size:11px}input[type=file]{display:none}
+#cp{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center}#cv{width:100%;height:100%;object-fit:contain;display:none}
+#sb{max-width:560px;padding:20px;text-align:center;display:none}#sk{position:absolute;bottom:18px;left:18px;padding:9px 16px;border-radius:8px;background:#dc2626;border:1px solid #fff;color:#fff;font-weight:bold;z-index:55}
+</style></head><body><canvas id="c"></canvas><div id="slomo"></div><div id="dmg"></div><div id="bars"><div class="bar"></div><div class="bar"></div></div><div id="laser"></div><div id="xh"></div><audio id="rapaud" loop></audio>
+<div id="hud"><div class="htop"><div class="hbox"><div style="font-size:11px;color:#fde68a">محدثه: <span id="hpt">100</span>%</div><div class="bw"><div id="hpb" class="bf"></div></div><div class="bw"><div id="smb" class="bf"></div></div></div><div id="obj"><b style="color:#fbbf24">مأموریت:</b><div id="objd">از برجک بالا برو و کلاشینکف را بردار</div></div>
+<div class="hbox" style="text-align:left"><div id="wn" style="font-size:12px;color:#fbbf24;font-weight:bold">تپانچه</div><div id="am" style="font-size:14px;font-weight:bold">12 / 60</div></div></div><div id="bhud">فرمانده پایگاه: معصوم<div id="bbar"></div></div><div id="ban"></div></div>
+<div id="tc"><div id="jz"><div id="jk"></div></div><div id="lz"></div><button id="bi">✋ تعامل</button><button id="bc" class="tb">پناه</button><button id="bm" class="tb">🎵 رپ</button><button id="bw" class="tb">سلاح</button><button id="bj" class="tb">پرش</button><button id="br" class="tb">خشاب</button><button id="bs" class="tb">آهسته</button><button id="ba" class="tb">زوم</button><button id="bf" class="tb">شلیک</button></div>
+<div id="menu" class="ms"><div class="pn"><h1 style="font-size:18px;color:#fbbf24;text-align:center">ردپای طوفان — نسخه ماجراجویی و تاکتیکی</h1><p style="font-size:11px;color:#d6ccc2;text-align:center;margin-top:4px">مرحله اول: تنگه باستانی و پایگاه کوهستانی — مأمور مخفی: محدثه</p><button id="start" class="bp">▶ ورود به عملیات مرحله اول</button>
+<div style="background:rgba(0,0,0,.4);padding:8px;border-radius:10px"><div style="font-size:12px;color:#fcd34d;margin-bottom:4px">🎬 استودیو کارگردان + موزیک رپ مرحله</div><div class="sr"><span>🎵 فایل رپ MP3 (پیش‌فرض: بیت رپ بلوچی)</span><label class="fl">انتخاب MP3<input type="file" accept="audio/*" id="rapin"></label></div>
+<div class="sr"><span>۱. صحنه پارک (جواد، آراد و رها)</span><div><label class="fl">MP4<input type="file" accept="video/*" data-s="park"></label> <button class="bsm" onclick="plc('park')">پخش</button></div></div><div class="sr"><span>۲. بیمارستان (تماس یونس)</span><div><label class="fl">MP4<input type="file" accept="video/*" data-s="hosp"></label> <button class="bsm" onclick="plc('hosp')">پخش</button></div></div>
+<div class="sr"><span>۳. روستای عباس‌آباد (میلاد)</span><div><label class="fl">MP4<input type="file" accept="video/*" data-s="vill"></label> <button class="bsm" onclick="plc('vill')">پخش</button></div></div><div class="sr"><span>۴. پایان مرحله ۱ (بی‌سیم یونس)</span><div><label class="fl">MP4<input type="file" accept="video/*" data-s="end"></label> <button class="bsm" onclick="plc('end')">پخش</button></div></div></div></div></div>
+<div id="ends" class="ms" style="display:none"><div class="pn" style="text-align:center"><h1 style="font-size:18px;color:#fbbf24">معصوم شکست خورد... اما ماجرا تازه شروع شده!</h1><p style="font-size:13px;line-height:1.8;margin:10px 0">صدای بی‌سیم معصوم می‌پیچد؛ <b>یونس</b> پشت خط است: «دیر رسیدی محدثه، آراد و رها دارن از مرز رد میشن!»
+<br><b style="color:#f87171">[نقطه لیزر قرمز یک تک‌تیرانداز ناشناس روی محدثه قفل می‌شود...]</b></p><button class="bp" onclick="plc('end')">🎬 پخش صحنه پایانی</button><button class="bsm" style="width:100%;padding:9px" onclick="location.reload()">تکرار مرحله اول</button></div></div>
+<div id="cp"><video id="cv" controls playsinline></video><div id="sb"><h2 id="sbt" style="color:#fbbf24;margin-bottom:8px"></h2><p id="sbp" style="line-height:1.7"></p></div><button id="sk" onclick="clc()">بستن صحنه ✖</button></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script>
+const vids={park:null,hosp:null,vill:null,end:null},sbs={park:{t:"صحنه ۱: پارک",p:"جواد در حال تاب دادن آراد و رهاست که افراد یونس حمله می‌کنند، جواد زخمی می‌شود و بچه‌ها را می‌برند..."},hosp:{t:"صحنه ۲: بیمارستان",p:"یونس تماس می‌گیرد و مدارک را می‌خواهد. محدثه به جواد مجروح می‌گوید بچه‌ها جای امن هستند..."}};
+sbs.vill={t:"صحنه ۳: روستای عباس‌آباد",p:"محدثه از برادرش میلاد سلاح و مهمات می‌گیرد و با لباس بلوچی راهی کوهستان می‌شود..."};sbs.end={t:"پایان مرحله ۱",p:"با شکست معصوم، یونس خبر انتقال بچه‌ها به مرز را می‌دهد و لیزر تک‌تیرانداز روی محدثه می‌افتد..."};
+document.querySelectorAll('input[data-s]').forEach(i=>i.onchange=e=>{const f=e.target.files[0];if(f){vids[e.target.dataset.s]=URL.createObjectURL(f);e.target.parentElement.textContent="✔";}});
+let rapOk=false;document.getElementById('rapin').onchange=e=>{const f=e.target.files[0];if(f){document.getElementById('rapaud').src=URL.createObjectURL(f);rapOk=true;e.target.parentElement.textContent="✔";}};
+function plc(k){document.getElementById('cp').style.display='flex';const v=document.getElementById('cv'),s=document.getElementById('sb');if(vids[k]){s.style.display='none';v.style.display='block';v.src=vids[k];v.play();}else{v.style.display='none';v.pause();s.style.display='block';document.getElementById('sbt').textContent=sbs[k].t;document.getElementById('sbp').textContent=sbs[k].p;}}
+function clc(){document.getElementById('cv').pause();document.getElementById('cp').style.display='none';}
+let actx=null,rtim=null,rmut=false,bstp=0;function iaud(){if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();}
+function pnoise(d,fs,fe,v){if(!actx)return;const n=actx.currentTime,l=actx.sampleRate*d,b=actx.createBuffer(1,l,actx.sampleRate),dt=b.getChannelData(0);for(let i=0;i<l;i++)dt[i]=(Math.random()*2-1)*Math.exp(-i/(actx.sampleRate*d*.28));const s=actx.createBufferSource();s.buffer=b;const f=actx.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(fs,n);f.frequency.exponentialRampToValueAtTime(fe,n+d);const g=actx.createGain();g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.01,n+d);s.connect(f);f.connect(g);g.connect(actx.destination);s.start(n);}
+function ptone(fr,d,tp,v,sl=null){if(!actx||rmut)return;const n=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.type=tp;o.frequency.setValueAtTime(fr,n);if(sl)o.frequency.exponentialRampToValueAtTime(sl,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(actx.destination);o.start(n);o.stop(n+d);}
+function srap(){if(rapOk){document.getElementById('rapaud').play();return;}if(rtim)clearInterval(rtim);const sc=[146.8,155.5,185,196,220,233.1,293.6];rtim=setInterval(()=>{if(!st.run||rmut)return;const s=bstp%16;if([0,3,6,10,14].includes(s))ptone(115,.24,'sine',.32,38);if(s===4||s===12)pnoise(.14,1800,320,.22);if(s%2===0||s===7||s===15)pnoise(.04,7500,5000,.06);if(s%2===0)ptone(sc[(s*3+Math.floor(bstp/16))%sc.length],.22,'sawtooth',.065);bstp++;},165);}
+const cv=document.getElementById('c'),ren=new THREE.WebGLRenderer({canvas:cv,antialias:true});ren.setPixelRatio(Math.min(window.devicePixelRatio,1.5));ren.setSize(window.innerWidth,window.innerHeight);
+const scn=new THREE.Scene();scn.background=new THREE.Color(0xc96a3b);scn.fog=new THREE.FogExp2(0xc96a3b,.011);
+const cam=new THREE.PerspectiveCamera(70,window.innerWidth/window.innerHeight,.1,240);cam.rotation.order='YXZ';scn.add(cam);
+scn.add(new THREE.HemisphereLight(0xffd6a5,0x4a2e1b,1));const dl=new THREE.DirectionalLight(0xffb703,1.4);dl.position.set(25,45,-30);scn.add(dl);
+const gnd=new THREE.Mesh(new THREE.PlaneGeometry(180,260,16,16),new THREE.MeshStandardMaterial({color:0x9c6644,roughness:.92}));gnd.rotation.x=-Math.PI/2;scn.add(gnd);
+const rM=new THREE.MeshStandardMaterial({color:0x6f4518}),uM=new THREE.MeshStandardMaterial({color:0x8d6e63}),wM=new THREE.MeshStandardMaterial({color:0x7c2d12}),mM=new THREE.MeshStandardMaterial({color:0x27272a,metalness:.75});
+const plats=[];function addP(x,y,z,w,h,d,m=uM){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y+h/2,z);scn.add(o);plats.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,y:y+h});}
+for(let z=14;z>-125;z-=12){const a=new THREE.Mesh(new THREE.DodecahedronGeometry(4.5,0),rM);a.position.set(-16,3.5,z);a.scale.set(1.2,2.2,1.4);scn.add(a);const b=a.clone();b.position.set(16,3.5,z-5);scn.add(b);}
+addP(-7.5,0,-2,3.2,.75,2.6,wM);addP(-7.5,0,-4.8,3.2,1.5,2.6,wM);addP(-7.5,0,-7.8,3.8,2.25,3.4,uM);
+const g1L=new THREE.Mesh(new THREE.BoxGeometry(7,5.5,.8),mM);g1L.position.set(-3.6,2.75,-20);const g1R=g1L.clone();g1R.position.set(3.6,2.75,-20);scn.add(g1L,g1R);
+const tank=new THREE.Group(),tb=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,3.4,14),new THREE.MeshStandardMaterial({color:0xb91c1c,metalness:.5}));tb.rotation.z=Math.PI/2;tb.position.set(5.8,1.2,-18.2);
+const tv=new THREE.Mesh(new THREE.SphereGeometry(.45,10,10),new THREE.MeshStandardMaterial({color:0xfbbf24,emissive:0xd97706}));tv.position.set(4.1,1.2,-18.2);tank.add(tb,tv);scn.add(tank);
+addP(-5,0,-34,2.8,1.3,1.4);addP(5,0,-44,2.8,1.3,1.4);addP(8.5,0,-39,3.5,.8,3.5,rM);addP(0,0,-68,5,4.2,2.5,rM);
+const pCol=[0xdc2626,0x2563eb,0xfbbf24],pils=[{x:-5.5,z:-56,c:0,r:null},{x:5.5,z:-56,c:1,r:null}];
+pils.forEach(p=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(.85,1,2.8,8),uM);b.position.set(p.x,1.4,p.z);scn.add(b);const r=new THREE.Mesh(new THREE.TorusGeometry(.75,.16,10,18),new THREE.MeshStandardMaterial({color:pCol[p.c],emissive:pCol[p.c],emissiveIntensity:.6}));r.position.set(p.x,2.4,p.z);r.rotation.x=Math.PI/2;scn.add(r);p.r=r;});
+const g2=new THREE.Mesh(new THREE.BoxGeometry(11,6,1.2),mM);g2.position.set(0,3,-63);scn.add(g2);
+const brls=[];[[-3.5,-36],[4.5,-50],[-4.5,-78],[4.5,-82]].forEach(([x,z])=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,1.35,12),new THREE.MeshStandardMaterial({color:0xdc2626}));m.position.set(x,.68,z);scn.add(m);brls.push({m,x,z,ok:true});});
+const pks=[];function addPk(x,y,z,wi,lb){const g=new THREE.Group(),b=new THREE.Mesh(new THREE.BoxGeometry(.9,.45,.55),new THREE.MeshStandardMaterial({color:0x065f46})),gl=new THREE.Mesh(new THREE.BoxGeometry(.95,.08,.6),new THREE.MeshBasicMaterial({color:0x34d399}));gl.position.y=.25;g.add(b,gl);g.position.set(x,y+.25,z);scn.add(g);pks.push({g,x,y,z,wi,lb,got:false});}
+addPk(-7.5,2.25,-8.2,1,"برداشتن کلاشینکف (AK-47)");addPk(9.2,.8,-39,2,"برداشتن تک‌تیرانداز (Sniper)");
+const wg=new THREE.Group();cam.add(wg);const arm=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.42,8),new THREE.MeshStandardMaterial({color:0x581c1c}));arm.rotation.x=Math.PI/2.3;arm.position.set(.22,-.22,-.32);wg.add(arm);
+const gMat=new THREE.MeshStandardMaterial({color:0x1f2937,metalness:.8}),mP=new THREE.Mesh(new THREE.BoxGeometry(.045,.06,.24),gMat),mR=new THREE.Mesh(new THREE.BoxGeometry(.055,.085,.65),gMat),mS=new THREE.Mesh(new THREE.BoxGeometry(.05,.09,.88),gMat);
+mP.position.set(.2,-.15,-.52);mR.position.set(.2,-.15,-.62);mS.position.set(.2,-.15,-.68);mR.visible=mS.visible=false;wg.add(mP,mR,mS);
+const mz=new THREE.PointLight(0xffaa00,0,8);mz.position.set(.2,-.12,-1.05);wg.add(mz);
+const ens=[];function addE(x,y,z,rl='g'){const g=new THREE.Group(),ib=rl==='b',is=rl==='s',sc=ib?1.32:1,vM=new THREE.MeshStandardMaterial({color:ib?0x18181b:is?0x365314:0x3f3f46}),cM=new THREE.MeshStandardMaterial({color:ib?0x7f1d1d:0x57534e}),sM=new THREE.MeshStandardMaterial({color:0xc68642});
+const tr=new THREE.Mesh(new THREE.BoxGeometry(.56*sc,.78*sc,.32*sc),vM);tr.position.y=1.18*sc;const hd=new THREE.Mesh(new THREE.SphereGeometry(.2*sc,10,10),sM);hd.position.y=1.76*sc;const tb=new THREE.Mesh(new THREE.CylinderGeometry(.22*sc,.23*sc,.16*sc,10),new THREE.MeshStandardMaterial({color:ib?0xdc2626:0x78350f}));tb.position.y=1.88*sc;
+const lL=new THREE.Mesh(new THREE.BoxGeometry(.18*sc,.76*sc,.2*sc),cM);lL.position.set(-.15*sc,.38*sc,0);const lR=lL.clone();lR.position.x=.15*sc;
+const aR=new THREE.Mesh(new THREE.BoxGeometry(.14*sc,.14*sc,.55*sc),cM);aR.position.set(.32*sc,1.32*sc,.22*sc);const gn=new THREE.Mesh(new THREE.BoxGeometry(.07*sc,.1*sc,.65*sc),gMat);gn.position.set(.32*sc,1.32*sc,.45*sc);
+g.add(tr,hd,tb,lL,lR,aR,gn);g.position.set(x,y,z);scn.add(g);let ll=null;if(is){ll=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,1.4,0),new THREE.Vector3(0,1,28)]),new THREE.LineBasicMaterial({color:0xff0000}));g.add(ll);}
+const mhp=ib?520:is?85:105;ens.push({g,lL,lR,ll,hp:mhp,mhp,rl,ib,st:1.5,wp:Math.random()*6,sd:Math.random()<.5?1:-1,ok:true,zn:z>-22?1:z>-63?2:3});}
+addE(3.5,0,-10);addE(-3,0,-15);addE(-4.5,0,-32);addE(4.5,0,-42);addE(-2.5,0,-52);addE(0,4.2,-68,'s');
+const st={run:false,hp:100,se:100,sa:false,at:0,cr:false,ads:false,wi:0,ws:[{n:'تپانچه',u:true,m:12,mm:12,r:60,d:32,fr:.25,zf:52},{n:'کلاشینکف (AK-47)',u:false,m:30,mm:30,r:150,d:36,fr:.12,zf:44},{n:'تک‌تیرانداز',u:false,m:5,mm:5,r:25,d:135,fr:.75,zf:24}],fc:0,rl:false,yw:0,pt:0,mf:0,mr:0,vy:0,gr:true,fi:false,g1:false,g2:false,bs:false,ed:false,cm:null,ct:0,ia:null},pp=new THREE.Vector3(0,1.7,10);
+function ban(t,d=3600){const b=document.getElementById('ban');b.textContent=t;b.style.opacity='1';clearTimeout(b._t);b._t=setTimeout(()=>b.style.opacity='0',d);}
+function selW(i){if(!st.ws[i].u||st.rl)return;st.wi=i;mP.visible=i===0;mR.visible=i===1;mS.visible=i===2;}
+function hud(){document.getElementById('hpt').textContent=Math.max(0,Math.ceil(st.hp));document.getElementById('hpb').style.width=Math.max(0,st.hp)+'%';document.getElementById('smb').style.width=st.se+'%';const w=st.ws[st.wi];document.getElementById('wn').textContent=w.n;document.getElementById('am').textContent=st.rl?'خشاب...':`${w.m} / ${w.r}`;const bs=ens.find(e=>e.ib&&e.ok);if(bs)document.getElementById('bbar').style.width=Math.max(0,(bs.hp/bs.mhp)*100)+'%';}
+function rld(){const w=st.ws[st.wi];if(st.rl||w.m===w.mm||w.r<=0)return;st.rl=true;wg.rotation.x=-.45;setTimeout(()=>{const l=Math.min(w.mm-w.m,w.r);w.m+=l;w.r-=l;st.rl=false;wg.rotation.x=0;},1000);}
+function scin(t,d){st.cm=t;st.ct=d;st.at=d;document.getElementById('bars').style.display='flex';document.getElementById('hud').style.display='none';document.getElementById('tc').style.display='none';}
+function ecin(){st.cm=null;document.getElementById('bars').style.display='none';if(st.run&&!st.ed){document.getElementById('hud').style.display='block';document.getElementById('tc').style.display='block';}}
+const rc=new THREE.Raycaster();function fire(){const w=st.ws[st.wi];if(st.rl||st.fc>0||st.cm)return;if(w.m<=0){rld();return;}w.m--;st.fc=w.fr;pnoise(.16,st.wi===2?950:1600,160,.45);wg.position.z=.09;mz.intensity=4.5;setTimeout(()=>mz.intensity=0,55);rc.setFromCamera(new THREE.Vector2(0,0),cam);
+if(!st.g1&&rc.intersectObjects(tank.children).length>0){st.g1=true;scn.remove(tank);pnoise(1.1,350,45,.95);scin('tk',3.4);document.getElementById('objd').textContent='دو ستون باستانی را روی طلایی تنظیم کن';ens.forEach(e=>{if(e.ok&&e.zn===1)dmge(e,200);});return;}
+for(const b of brls)if(b.ok&&rc.intersectObject(b.m).length>0){b.ok=false;scn.remove(b.m);pnoise(.8,420,55,.85);st.at=2;ens.forEach(e=>{if(e.ok&&Math.hypot(e.g.position.x-b.x,e.g.position.z-b.z)<10)dmge(e,160);});return;}
+const ms=ens.filter(e=>e.ok).map(e=>e.g),ht=rc.intersectObjects(ms,true);if(ht.length>0){let o=ht[0].object;while(o.parent&&!ms.includes(o))o=o.parent;const en=ens.find(e=>e.g===o);if(en&&en.ok){dmge(en,w.d*(ht[0].point.y>(en.g.position.y+(en.ib?2:1.55))?2:1));const x=document.getElementById('xh');x.classList.add('hit');setTimeout(()=>x.classList.remove('hit'),120);}}}
+function dmge(e,a){e.hp-=a;if(e.hp<=0&&e.ok){e.ok=false;e.g.rotation.x=-Math.PI/2;e.g.position.y+=.25;if(e.ll)e.ll.visible=false;if(e.ib&&!st.ed){st.ed=true;st.at=3.5;document.getElementById('bhud').style.display='none';ban('معصوم شکست خورد...',2500);
+setTimeout(()=>{const l=document.getElementById('laser');l.style.display='block';l.style.left='52%';l.style.top='48%';ban('📡 یونس: «آراد و رها دارن از مرز رد میشن محدثه...»',3400);setTimeout(()=>{st.run=false;l.style.display='none';document.getElementById('hud').style.display='none';document.getElementById('tc').style.display='none';document.getElementById('xh').style.display='none';document.getElementById('ends').style.display='flex';},3300);},2000);}}}
+const jz=document.getElementById('jz'),jk=document.getElementById('jk');let jid=null;jz.ontouchstart=e=>{e.preventDefault();jid=e.changedTouches[0].identifier;mj(e.changedTouches[0]);};jz.ontouchmove=e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===jid)mj(t);};jz.ontouchend=e=>{for(const t of e.changedTouches)if(t.identifier===jid){jid=null;st.mf=st.mr=0;jk.style.transform='translate(-50%,-50%)';}};
+function mj(t){const r=jz.getBoundingClientRect(),mr=r.width*.38;let dx=t.clientX-(r.left+r.width/2),dy=t.clientY-(r.top+r.height/2),d=Math.hypot(dx,dy);if(d>mr){dx=dx/d*mr;dy=dy/d*mr;}jk.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;st.mr=dx/mr;st.mf=-dy/mr;}
+const lz=document.getElementById('lz');let lid=null,lx=0,ly=0;lz.ontouchstart=e=>{const t=e.changedTouches[0];lid=t.identifier;lx=t.clientX;ly=t.clientY;};lz.ontouchmove=e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===lid){const sn=st.ads?.0018:.0042;st.yw-=(t.clientX-lx)*sn;st.pt=Math.max(-1.1,Math.min(1.1,st.pt-(t.clientY-ly)*sn));lx=t.clientX;ly=t.clientY;}};lz.ontouchend=e=>{for(const t of e.changedTouches)if(t.identifier===lid)lid=null;};
+const bf=document.getElementById('bf');bf.ontouchstart=e=>{e.preventDefault();st.fi=true;};bf.ontouchend=e=>{e.preventDefault();st.fi=false;};
+document.getElementById('ba').onclick=()=>{st.ads=!st.ads;document.getElementById('ba').classList.toggle('act',st.ads);};document.getElementById('bs').onclick=()=>{if(st.se>15)st.sa=!st.sa;};document.getElementById('br').onclick=rld;
+document.getElementById('bc').onclick=()=>{st.cr=!st.cr;document.getElementById('bc').classList.toggle('act',st.cr);};document.getElementById('bj').onclick=()=>{if(st.gr){st.vy=7.4;st.gr=false;}};document.getElementById('bw').onclick=()=>{for(let i=1;i<=3;i++){const nx=(st.wi+i)%3;if(st.ws[nx].u){selW(nx);break;}}};
+document.getElementById('bm').onclick=()=>{rmut=!rmut;const a=document.getElementById('rapaud');if(rapOk)rmut?a.pause():a.play();document.getElementById('bm').style.opacity=rmut?.45:1;};document.getElementById('bi').onclick=()=>{if(st.ia)st.ia();};
+document.getElementById('start').onclick=()=>{iaud();document.getElementById('menu').style.display='none';document.getElementById('hud').style.display='block';document.getElementById('tc').style.display='block';document.getElementById('xh').style.display='block';st.run=true;srap();ban('محدثه: «باید از برجک بالا برم کلاشینکف رو بردارم و مخزن دروازه رو منفجر کنم!»',4200);};
+let lt=performance.now();function loop(nw){requestAnimationFrame(loop);const rd=Math.min(.05,(nw-lt)/1000);lt=nw;if(!st.run){ren.render(scn,cam);return;}
+if(st.at>0)st.at-=rd;if(st.sa){st.se-=rd*22;if(st.se<=0){st.se=0;st.sa=false;}}else st.se=Math.min(100,st.se+rd*10);const isl=st.sa||st.at>0,dt=rd*(isl?.34:1);document.getElementById('slomo').style.opacity=isl?'1':'0';
+if(st.cm){st.ct-=rd;wg.visible=false;if(st.cm==='tk'){cam.position.set(-4+Math.sin(nw*.005)*.3,4.2,-13);cam.lookAt(0,2.2,-20);g1L.position.x-=2.5*rd;g1R.position.x+=2.5*rd;}else{cam.position.set(3,3.8,-53);cam.lookAt(0,2.5,-63);g2.position.y+=2.2*rd;}if(st.ct<=0){wg.visible=true;ecin();}ren.render(scn,cam);return;}
+const sp=(st.cr?3.6:6.4)*rd,sy=Math.sin(st.yw),cy=Math.cos(st.yw);let nx=Math.max(-12,Math.min(12,pp.x+(-sy*st.mf+cy*st.mr)*sp)),nz=Math.max(-94,Math.min(12,pp.z+(-cy*st.mf-sy*st.mr)*sp));
+if(!st.g1&&nz<-18.8)nz=-18.8;if(!st.g2&&nz<-61.8)nz=-61.8;let fy=0;for(const p of plats)if(nx>=p.x0-.3&&nx<=p.x1+.3&&nz>=p.z0-.3&&nz<=p.z1+.3&&pp.y-1.5>=p.y-.65)fy=Math.max(fy,p.y);
+const eo=st.cr?1.05:1.7;st.vy-=19.5*rd;pp.y+=st.vy*rd;if(pp.y<=fy+eo){pp.y=fy+eo;st.vy=0;st.gr=true;}pp.x=nx;pp.z=nz;cam.position.copy(pp);cam.rotation.y=st.yw;cam.rotation.x=st.pt;
+cam.fov+=((st.ads?st.ws[st.wi].zf:70)-cam.fov)*12*rd;cam.updateProjectionMatrix();wg.position.z+=(0-wg.position.z)*14*rd;[mP,mR,mS].forEach(m=>m.position.x+=((st.ads?0:.2)-m.position.x)*12*rd);
+if(st.fc>0)st.fc-=rd;if(st.fi)fire();let fa=null,al="";pks.forEach(pk=>{pk.g.rotation.y+=2*rd;if(!pk.got&&Math.hypot(pp.x-pk.x,pp.z-pk.z)<2.2){al="✋ "+pk.lb;fa=()=>{pk.got=true;scn.remove(pk.g);st.ws[pk.wi].u=true;selW(pk.wi);ban("دریافت شد: "+st.ws[pk.wi].n,2800);if(pk.wi===1&&!st.g1)document.getElementById('objd').textContent="شیر زرد مخزن سوخت کنار دروازه را هدف بگیر!";};}});
+if(!fa&&!st.g2)pils.forEach((pl,ix)=>{if(Math.hypot(pp.x-pl.x,pp.z-pl.z)<2.6){al=`🔄 چرخش ستون ${ix+1} (هدف: طلایی)`;fa=()=>{pl.c=(pl.c+1)%3;pl.r.material.color.setHex(pCol[pl.c]);pl.r.material.emissive.setHex(pCol[pl.c]);ptone(440+pl.c*180,.25,'triangle',.3);if(pils[0].c===2&&pils[1].c===2){st.g2=true;pnoise(.9,280,60,.8);scin('g2',3.2);document.getElementById('objd').textContent="وارد مقر شو و معصوم را شکست بده!";}};}});
+const bi=document.getElementById('bi');if(fa){bi.style.display='block';bi.textContent=al;st.ia=fa;}else{bi.style.display='none';st.ia=null;}
+if(pp.z<-65&&!st.bs){st.bs=true;document.getElementById('bhud').style.display='block';addE(0,0,-86,'b');addE(-5.5,0,-82);addE(5.5,0,-82);st.at=2.8;ban('🔥 معصوم: «محدثه! اینجا پایان راه توئه!»',3500);}
+for(const e of ens){if(!e.ok)continue;const d=Math.hypot(pp.x-e.g.position.x,pp.z-e.g.position.z);e.g.lookAt(pp.x,e.g.position.y,pp.z);if(d<46&&((e.zn===1)||(e.zn===2&&st.g1)||(e.zn===3&&st.g2))){if(e.rl!=='s'){e.g.position.x+=e.sd*(e.ib?2.5:1.7)*dt;if(Math.abs(e.g.position.x)>10)e.sd*=-1;e.wp+=dt*9;e.lL.rotation.x=Math.sin(e.wp)*.55;e.lR.rotation.x=-Math.sin(e.wp)*.55;}e.st-=dt;if(e.st<=0){e.st=e.ib?1.1:e.rl==='s'?2.6:2;if(Math.random()<(st.cr?.2:.44)*(isl?.35:1)){st.hp-=e.ib?13:e.rl==='s'?18:7;const dv=document.getElementById('dmg');dv.style.opacity='1';setTimeout(()=>dv.style.opacity='0',180);if(st.hp<=0){st.hp=100;pp.set(0,1.7,10);ban('بازگشت به ابتدای تنگه...',2500);}}}}}
+hud();ren.render(scn,cam);}window.onresize=()=>{cam.aspect=window.innerWidth/window.innerHeight;cam.updateProjectionMatrix();ren.setSize(window.innerWidth,window.innerHeight);};requestAnimationFrame(loop);
+if(!fa&&!st.g2)pils.forEach((pl,ix)=>{if(Math.hypot(pp.x-pl.x,pp.z-pl.z)<2.6){al=`🔄 چرخش ستون ${ix+1} (هدف: طلایی)`;fa=()=>{pl.c=(pl.c+1)%3;pl.r.material.color.setHex(pCol[pl.c]);pl.r.material.emissive.setHex(pCol[pl.c]);ptone(440+pl.c*180,.25,'triangle',.3);if(pils[0].c===2&&pils[1].c===2){st.g2=true;pnoise(.9,280,60,.8);scin('g2',3.2);document.getElementById('objd').textContent="وارد مقر شو و معصوم را شکست بده!";}};}});
+const bi=document.getElementById('bi');if(fa){bi.style.display='block';bi.textContent=al;st.ia=fa;}else{bi.style.display='none';st.ia=null;}
+if(pp.z<-65&&!st.bs){st.bs=true;document.getElementById('bhud').style.display='block';addE(0,0,-86,'b');addE(-5.5,0,-82);addE(5.5,0,-82);st.at=2.8;ban('🔥 معصوم: «محدثه! اینجا پایان راه توئه!»',3500);}
+for(const e of ens){if(!e.ok)continue;const d=Math.hypot(pp.x-e.g.position.x,pp.z-e.g.position.z);e.g.lookAt(pp.x,e.g.position.y,pp.z);if(d<46&&((e.zn===1)||(e.zn===2&&st.g1)||(e.zn===3&&st.g2))){if(e.rl!=='s'){e.g.position.x+=e.sd*(e.ib?2.5:1.7)*dt;if(Math.abs(e.g.position.x)>10)e.sd*=-1;e.wp+=dt*9;e.lL.rotation.x=Math.sin(e.wp)*.55;e.lR.rotation.x=-Math.sin(e.wp)*.55;}e.st-=dt;if(e.st<=0){e.st=e.ib?1.1:e.rl==='s'?2.6:2;if(Math.random()<(st.cr?.2:.44)*(isl?.35:1)){st.hp-=e.ib?13:e.rl==='s'?18:7;const dv=document.getElementById('dmg');dv.style.opacity='1';setTimeout(()=>dv.style.opacity='0',180);if(st.hp<=0){st.hp=100;pp.set(0,1.7,10);ban('بازگشت به ابتدای تنگه...',2500);}}}}}
+hud();ren.render(scn,cam);}window.onresize=()=>{cam.aspect=window.innerWidth/window.innerHeight;cam.updateProjectionMatrix();ren.setSize(window.innerWidth,window.innerHeight);};requestAnimationFrame(loop);
+</script></body></html>
